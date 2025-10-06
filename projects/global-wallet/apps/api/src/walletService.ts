@@ -22,9 +22,16 @@ export interface WalletService {
   getWallet(id: string): Wallet | undefined;
   listWallets(): Wallet[];
   deposit(input: DepositInput): void;
+  withdraw(input: DepositInput): void;
   transfer(input: TransferInput): void;
   getStats(): { totalOverflow: bigint; byCountry: Record<string, bigint> };
   deleteWallet(id: string): boolean;
+}
+
+export interface TransferInput {
+  fromWalletId: string;
+  toWalletId: string;
+  amount: bigint;
 }
 
 export function createWalletService(config: WalletServiceConfig): WalletService {
@@ -102,8 +109,21 @@ export function createWalletService(config: WalletServiceConfig): WalletService 
     }
   }
 
-  // Transfer for MVP: model as incoming funds to recipient (no debit from sender)
+  function withdraw(input: DepositInput): void {
+    const wallet = getWallet(input.walletId);
+    if (!wallet) throw new Error('Wallet not found');
+    if (input.amount < 0n) throw new Error('Negative withdraw');
+    if (wallet.balance < input.amount) throw new Error('Insufficient funds');
+    wallet.balance -= input.amount;
+  }
+
   function transfer(input: TransferInput): void {
+    const from = getWallet(input.fromWalletId);
+    if (!from) throw new Error('Sender wallet not found');
+    const to = getWallet(input.toWalletId);
+    if (!to) throw new Error('Receiver wallet not found');
+
+    withdraw({ walletId: input.fromWalletId, amount: input.amount });
     deposit({ walletId: input.toWalletId, amount: input.amount });
   }
 
@@ -115,5 +135,5 @@ export function createWalletService(config: WalletServiceConfig): WalletService 
     return wallets.delete(id);
   }
 
-  return { createWallet, getWallet, listWallets, deposit, transfer, getStats, deleteWallet };
+  return { createWallet, getWallet, listWallets, deposit, withdraw, transfer, getStats, deleteWallet };
 }

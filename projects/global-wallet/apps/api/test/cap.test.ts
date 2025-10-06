@@ -45,12 +45,14 @@ describe('cap & redistribution', () => {
     expect(wa.balance).toBe(CAP); // capped
 
     // weights: NG=2.0, IT=1.2 => sum=3.2
-    // NG share: 150 * (2.0/3.2) = 93.75 -> bigint floor 93
-    // IT share: 150 * (1.2/3.2) = 56.25 -> bigint floor 56
-    // total 149 -> keep 1 unit undistributed due to floor; MVP acceptable
+    // Overflow is 150n
+    // NG share: 150 * (2.0/3.2) = 93.75 -> floor is 93
+    // IT share: 150 * (1.2/3.2) = 56.25 -> floor is 56
+    const expectedBalanceB = 93n;
+    const expectedBalanceC = 56n;
 
-    expect(wb.balance).toBeGreaterThan(0n);
-    expect(wc.balance).toBeGreaterThan(0n);
-    expect(wb.balance + wc.balance).toBeLessThanOrEqual(150n);
+    expect(wb.balance).toBe(expectedBalanceB);
+    expect(wc.balance).toBe(expectedBalanceC);
+    expect(wb.balance + wc.balance).toBe(149n); // 1 unit is lost due to floor, which is acceptable for MVP
   });
 });

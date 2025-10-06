@@ -67,28 +67,33 @@ export function buildApp(app: FastifyInstance) {
     const a = BigInt(amount);
     try {
       svc.deposit({ walletId: id, amount: a });
-    } catch (e) {
-      return reply.code(404).send({ error: 'wallet not found' });
+    } catch (e: any) {
+      if (e.message.includes('not found')) {
+        return reply.code(404).send({ error: e.message });
+      }
+      if (e.message.includes('Negative')) {
+        return reply.code(400).send({ error: e.message });
+      }
+      return reply.code(500).send({ error: 'internal server error' });
     }
     const w = svc.getWallet(id)!;
     return { id: w.id, balance: w.balance.toString() };
   });
 
   app.post('/transfers', async (req, reply) => {
-    const { from, to, amount } = req.body as TransactionBody ?? {};
-    if (!to || amount === undefined || amount === null) {
-      return reply.code(400).send({ error: 'to and amount required' });
+    const { from, to, amount } = req.body as { from: string, to: string, amount: string } ?? {};
+    if (!from || !to || amount === undefined || amount === null) {
+      return reply.code(400).send({ error: 'from, to and amount required' });
     }
     try {
-      // Togli l'amount mandato dal wallet mandante soldi
-      const fromWallet = svc.getWallet(from);
-      if (!fromWallet) throw new Error('wallet not found');
-      const amt = BigInt(amount);
-      if (fromWallet.balance < amt) return reply.code(400).send({ error: 'insufficient funds' });
-      fromWallet.balance -= amt;
-      svc.transfer({ toWalletId: to, amount: amt });
-    } catch (e) {
-      return reply.code(404).send({ error: 'wallet not found' });
+      svc.transfer({ fromWalletId: from, toWalletId: to, amount: BigInt(amount) });
+    } catch (e: any) {
+      if (e.message.includes('not found')) {
+        return reply.code(404).send({ error: e.message });
+      } else if (e.message.includes('funds')) {
+        return reply.code(400).send({ error: e.message });
+      }
+      return reply.code(500).send({ error: 'internal server error' });
     }
     return { ok: true };
   });

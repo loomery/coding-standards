@@ -1,7 +1,7 @@
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_BASE = '/api';
 
 export async function createWallet(country: string, name: string) {
-    const r = await fetch(`${API}/wallets`, {
+    const r = await fetch(`${API_BASE}/wallets`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ country, name }),
@@ -10,12 +10,12 @@ export async function createWallet(country: string, name: string) {
 }
 
 export async function getWallet(id: string) {
-    const r = await fetch(`${API}/wallets/${id}`);
+    const r = await fetch(`${API_BASE}/wallets/${id}`);
     return r.json();
 }
 
 export async function deposit(id: string, amount: number) {
-    const r = await fetch(`${API}/wallets/${id}/deposit`, {
+    const r = await fetch(`${API_BASE}/wallets/${id}/deposit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount }),
@@ -24,7 +24,7 @@ export async function deposit(id: string, amount: number) {
 }
 
 export async function transfer(from: string, to: string, amount: number) {
-    const r = await fetch(`${API}/transfers`, {
+    const r = await fetch(`${API_BASE}/transfers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ from, to, amount }),
@@ -33,17 +33,17 @@ export async function transfer(from: string, to: string, amount: number) {
 }
 
 export async function getStats() {
-    const r = await fetch(`${API}/stats`);
+    const r = await fetch(`${API_BASE}/stats`);
     return r.json();
 }
 
 export async function getWallets() {
-    const r = await fetch(`${API}/wallets`);
+    const r = await fetch(`${API_BASE}/wallets`);
     return r.json();
 }
 
 export async function deleteWallet(id: string) {
-    const r = await fetch(`${API}/wallets/${id}`, { method: 'DELETE' });
+    const r = await fetch(`${API_BASE}/wallets/${id}`, { method: 'DELETE' });
     if (!r.ok && r.status !== 204) throw new Error('delete failed');
 }
 
