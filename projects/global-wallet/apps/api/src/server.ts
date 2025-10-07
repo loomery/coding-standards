@@ -32,6 +32,14 @@ export function buildApp(app: FastifyInstance) {
 
   app.get('/health', async () => ({ status: 'ok' }));
 
+  app.post('/mode', async (req, reply) => {
+    const { mode } = (req.body as any) ?? {};
+    if (mode !== 'weighted' && mode !== 'countryPot') return reply.code(400).send({ error: 'invalid mode' });
+    svc.setRedistributionMode(mode);
+    svc.resetAll();
+    return { ok: true, mode };
+  });
+
   app.post('/wallets', async (req, reply) => {
     const { country, name } = req.body as WalletBody ?? {};
     if (!country) return reply.code(400).send({ error: 'country required' });
@@ -99,9 +107,12 @@ export function buildApp(app: FastifyInstance) {
   });
 
   app.get('/stats', async () => {
-    const s = svc.getStats();
-    const byCountry = Object.fromEntries(Object.entries(s.byCountry).map(([k, v]) => [k, v.toString()]));
-    return { totalOverflow: s.totalOverflow.toString(), byCountry };
+    const s = svc.getStats() as { totalOverflow: bigint; byCountry: Record<string, bigint>; pots?: Record<string, bigint> };
+    const byCountry = Object.fromEntries(Object.entries(s.byCountry).map(([k, v]) => [k, v.toString()])) as Record<string, string>;
+    const pots = s.pots
+      ? (Object.fromEntries(Object.entries(s.pots).map(([k, v]) => [k, v.toString()])) as Record<string, string>)
+      : undefined;
+    return { totalOverflow: s.totalOverflow.toString(), byCountry, pots };
   });
 
   return app;

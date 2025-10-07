@@ -15,6 +15,8 @@ export interface TransferInput { toWalletId: string; amount: bigint }
 export interface WalletServiceConfig {
   cap: bigint;
   countryWeight: Record<string, number>;
+  // New: select overflow handling strategy. Defaults to 'weighted' to preserve legacy behavior
+  redistributionMode?: 'weighted' | 'countryPot';
 }
 
 export interface WalletService {
@@ -26,6 +28,8 @@ export interface WalletService {
   transfer(input: TransferInput): void;
   getStats(): { totalOverflow: bigint; byCountry: Record<string, bigint> };
   deleteWallet(id: string): boolean;
+  setRedistributionMode(mode: 'weighted' | 'countryPot'): void;
+  resetAll(): void;
 }
 
 export interface TransferInput {
@@ -39,6 +43,8 @@ export function createWalletService(config: WalletServiceConfig): WalletService 
   let seq = 0;
   let totalOverflow: bigint = 0n;
   const byCountry: Record<string, bigint> = {};
+  const potByCountry: Record<string, bigint> = {}; // country pots for 'countryPot' mode
+  let mode: 'weighted' | 'countryPot' = (config.redistributionMode ?? 'weighted');
 
   function nextId(): string {
     seq += 1;
@@ -60,6 +66,7 @@ export function createWalletService(config: WalletServiceConfig): WalletService 
     };
     wallets.set(wallet.id, wallet);
     if (byCountry[wallet.country] === undefined) byCountry[wallet.country] = 0n;
+    if (potByCountry[wallet.country] === undefined) potByCountry[wallet.country] = 0n;
     return wallet;
   }
 
@@ -85,6 +92,14 @@ export function createWalletService(config: WalletServiceConfig): WalletService 
     byCountry[wallet.country] = (byCountry[wallet.country] ?? 0n) + credited;
 
     if (overflow > 0n) {
+      // If configured, send overflow to the originating country's pot
+      if (mode === 'countryPot') {
+        potByCountry[wallet.country] = (potByCountry[wallet.country] ?? 0n) + overflow;
+        totalOverflow += overflow;
+        return;
+      }
+
+      // Legacy behavior: redistribute overflow to other wallets using country weights
       // prepare recipients (exclude source) and exclude wallets already at cap
       const recipients = Array.from(wallets.values()).filter(w => w.id !== wallet.id && w.balance < config.cap);
       if (recipients.length === 0) return; // no redistribution possible
@@ -127,13 +142,26 @@ export function createWalletService(config: WalletServiceConfig): WalletService 
     deposit({ walletId: input.toWalletId, amount: input.amount });
   }
 
-  function getStats(): { totalOverflow: bigint; byCountry: Record<string, bigint> } {
-    return { totalOverflow, byCountry: { ...byCountry } };
+  function getStats(): { totalOverflow: bigint; byCountry: Record<string, bigint> } & { pots?: Record<string, bigint> } {
+    // Backward-compatible shape: existing fields unchanged; expose pots optionally
+    return { totalOverflow, byCountry: { ...byCountry }, pots: { ...potByCountry } };
+  }
+
+  function setRedistributionMode(newMode: 'weighted' | 'countryPot'): void {
+    mode = newMode;
+  }
+
+  function resetAll(): void {
+    wallets.clear();
+    seq = 0;
+    totalOverflow = 0n;
+    for (const k of Object.keys(byCountry)) delete byCountry[k];
+    for (const k of Object.keys(potByCountry)) delete potByCountry[k];
   }
 
   function deleteWallet(id: string): boolean {
     return wallets.delete(id);
   }
 
-  return { createWallet, getWallet, listWallets, deposit, withdraw, transfer, getStats, deleteWallet };
+  return { createWallet, getWallet, listWallets, deposit, withdraw, transfer, getStats, deleteWallet, setRedistributionMode, resetAll };
 }

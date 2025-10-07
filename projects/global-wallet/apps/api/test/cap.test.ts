@@ -55,4 +55,22 @@ describe('cap & redistribution', () => {
     expect(wc.balance).toBe(expectedBalanceC);
     expect(wb.balance + wc.balance).toBe(149n); // 1 unit is lost due to floor, which is acceptable for MVP
   });
+
+  it('deposit overflow goes to country pot when redistributionMode=countryPot', () => {
+    const CAP = 100n;
+    const svc = createWalletService({ cap: CAP, countryWeight: { IT: 1.2, DE: 1.0, NG: 2.0 }, redistributionMode: 'countryPot' });
+    const a = svc.createWallet({ country: 'DE', name: 'A' });
+    const b = svc.createWallet({ country: 'NG', name: 'B' });
+
+    // deposit that crosses cap on A
+    svc.deposit({ walletId: a.id, amount: CAP - 10n });
+    svc.deposit({ walletId: a.id, amount: 50n }); // 10 credited, 40 overflow
+
+    // No redistribution to B; pot for DE increases by 40
+    const wb = svc.getWallet(b.id)!;
+    expect(wb.balance).toBe(0n);
+    const stats = svc.getStats() as any;
+    expect(stats.pots?.DE).toBe(40n);
+    expect(stats.totalOverflow).toBe(40n);
+  });
 });

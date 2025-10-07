@@ -40,4 +40,19 @@ describe('routes', () => {
     expect(BigInt(wb.balance)).toBeGreaterThan(0n);
     expect(BigInt(wc.balance)).toBeGreaterThan(0n);
   });
+
+  it('switches to countryPot mode and accumulates pots via /stats', async () => {
+    const f = app();
+    const mode = await f.inject({ method: 'POST', url: '/mode', payload: { mode: 'countryPot' } });
+    expect(mode.statusCode).toBe(200);
+
+    const a = (await f.inject({ method: 'POST', url: '/wallets', payload: { country: 'DE' } })).json();
+
+    await f.inject({ method: 'POST', url: `/wallets/${a.id}/deposit`, payload: { amount: 200000000 - 10 } });
+    await f.inject({ method: 'POST', url: `/wallets/${a.id}/deposit`, payload: { amount: 50 } });
+
+    const stats = (await f.inject({ method: 'GET', url: '/stats' })).json();
+    expect(stats.pots.DE).toBe('40');
+    expect(stats.totalOverflow).toBe('40');
+  });
 });

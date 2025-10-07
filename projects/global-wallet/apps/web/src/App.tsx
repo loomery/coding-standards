@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { createWallet, deposit, getStats, getWallet, transfer, getWallets, deleteWallet } from './api'
+import { createWallet, deposit, getStats, getWallet, transfer, getWallets, deleteWallet, setMode } from './api'
 import { formatAmount } from './format'
 import { WalletList } from './components/WalletList'
 
@@ -14,9 +14,10 @@ function App() {
   const [amountStr, setAmountStr] = useState('')
   const [toId, setToId] = useState('')
   const [name, setName] = useState('')
-  const [stats, setStats] = useState<{ totalOverflow: string; byCountry: Record<string, string> } | null>(null)
+  const [stats, setStats] = useState<{ totalOverflow: string; byCountry: Record<string, string>; pots?: Record<string, string> } | null>(null)
   const [wallets, setWallets] = useState<Wallet[]>([])
   const [log, setLog] = useState<string[]>([])
+  const [mode, setModeState] = useState<'weighted' | 'countryPot'>('weighted')
 
   async function refreshStats() {
     const s = await getStats()
@@ -39,6 +40,15 @@ function App() {
     <div style={{ padding: 16, maxWidth: 800, margin: '0 auto' }}>
       <h1>Global Wallet MVP</h1>
       <h2>Cap at 200'000'000 units</h2>
+
+      <section style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
+        <strong>Redistribution mode:</strong>
+        <select value={mode} onChange={async e => { const m = e.target.value as 'weighted' | 'countryPot'; await setMode(m); setModeState(m); await refreshStats(); await refreshWallets(); setLog(l => [`Mode set to ${m}. Data reset.`, ...l]) }}>
+          <option value="weighted">weighted</option>
+          <option value="countryPot">countryPot</option>
+        </select>
+        <span style={{ color: '#666' }}>(switching resets data)</span>
+      </section>
 
 
       <section style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
@@ -134,6 +144,16 @@ function App() {
                 <li key={k}>{k}: {formatAmount(v)}</li>
               ))}
             </ul>
+            {stats.pots && (
+              <div style={{ marginTop: 8 }}>
+                <h3>Country Pots</h3>
+                <ul>
+                  {Object.entries(stats.pots).map(([k, v]) => (
+                    <li key={k}>{k}: {formatAmount(v)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </section>

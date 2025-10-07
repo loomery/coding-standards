@@ -37,6 +37,15 @@ export async function getStats() {
     return r.json();
 }
 
+export async function setMode(mode: 'weighted' | 'countryPot') {
+    const r = await fetch(`${API_BASE}/mode`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+    });
+    return r.json();
+}
+
 export async function getWallets() {
     const r = await fetch(`${API_BASE}/wallets`);
     return r.json();
